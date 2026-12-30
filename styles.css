@@ -2081,3 +2081,17 @@ h1 em, h2 em {
   background-position: center !important;
   opacity: 1 !important;
 }
+/* OCHIEZ SOCIAL AND CONTACT ICONS */
+
+.footer-social .social-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.footer-social .social-links a svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+  flex-shrink: 0;
+}

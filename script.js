@@ -42,36 +42,68 @@ if (menuButton && nav) {
 ===================================================== */
 
 const homeView = document.querySelector('#homeView');
+
 const divisionPages = document.querySelectorAll(
   '[data-division-page]'
 );
 
+
+/* Move focus out before hiding a section */
+
+function releaseFocusFrom(container) {
+  if (!container) return;
+
+  if (container.contains(document.activeElement)) {
+    document.activeElement.blur();
+  }
+}
+
+
+/* Hide all division pages safely */
+
 function closeAllDivisions() {
   divisionPages.forEach(page => {
+    releaseFocusFrom(page);
+
+    page.inert = true;
+    page.setAttribute('aria-hidden', 'true');
     page.hidden = true;
     page.style.display = 'none';
-    page.setAttribute('aria-hidden', 'true');
   });
 }
 
+
+/* Display homepage */
+
 function showHome(target = '#top', updateUrl = true) {
+
+  // Release focus before hiding any division.
+  divisionPages.forEach(page => {
+    releaseFocusFrom(page);
+  });
+
+  // Close all division experiences.
   closeAllDivisions();
 
   if (homeView) {
+    // Restore homepage accessibility before displaying it.
+    homeView.inert = false;
+    homeView.setAttribute('aria-hidden', 'false');
     homeView.hidden = false;
     homeView.style.display = '';
-    homeView.setAttribute('aria-hidden', 'false');
   }
 
   document.body.classList.remove('division-active');
 
   closeMobileMenu();
 
+  // Update browser address.
   if (updateUrl && window.location.hash !== target) {
     history.pushState(null, '', target);
   }
 
   requestAnimationFrame(() => {
+
     const destination = document.querySelector(target);
 
     if (destination) {
@@ -83,10 +115,15 @@ function showHome(target = '#top', updateUrl = true) {
 
     revealVisibleElements(homeView || document);
     updateProgress();
+
   });
 }
 
+
+/* Display selected division */
+
 function openDivision(divisionName, updateUrl = true) {
+
   const selectedPage = document.querySelector(
     `[data-division-page="${divisionName}"]`
   );
@@ -96,28 +133,38 @@ function openDivision(divisionName, updateUrl = true) {
     return;
   }
 
+  // Release focus before hiding the homepage.
+  releaseFocusFrom(homeView);
+
+  // Hide homepage from both visual and accessibility navigation.
   if (homeView) {
+    homeView.inert = true;
+    homeView.setAttribute('aria-hidden', 'true');
     homeView.hidden = true;
     homeView.style.display = 'none';
-    homeView.setAttribute('aria-hidden', 'true');
   }
 
+  // Safely close other division pages.
   closeAllDivisions();
 
+  // Restore accessibility on the selected division.
+  selectedPage.inert = false;
+  selectedPage.setAttribute('aria-hidden', 'false');
   selectedPage.hidden = false;
   selectedPage.style.display = 'block';
-  selectedPage.setAttribute('aria-hidden', 'false');
 
   document.body.classList.add('division-active');
 
   closeMobileMenu();
 
+  // Update browser address.
   const destinationHash = `#${selectedPage.id}`;
 
   if (updateUrl && window.location.hash !== destinationHash) {
     history.pushState(null, '', destinationHash);
   }
 
+  // Return to the top of the selected division.
   window.scrollTo({
     top: 0,
     behavior: 'smooth'
@@ -132,28 +179,41 @@ function openDivision(divisionName, updateUrl = true) {
    3. DIVISION CARD AND FOOTER NAVIGATION
 ===================================================== */
 
+
+/* Open a division */
+
 document.querySelectorAll('[data-open-division]').forEach(link => {
+
   link.addEventListener('click', event => {
+
     event.preventDefault();
 
     openDivision(link.dataset.openDivision);
+
   });
+
 });
 
 
-/* Return to homepage */
+/* Return to homepage divisions */
 
 document.querySelectorAll('[data-back]').forEach(button => {
+
   button.addEventListener('click', () => {
+
     showHome('#divisions');
+
   });
+
 });
 
 
 /* Homepage navigation */
 
 document.querySelectorAll('[data-home]').forEach(link => {
+
   link.addEventListener('click', event => {
+
     const target = link.getAttribute('href') || '#top';
 
     if (!target.startsWith('#')) return;
@@ -161,7 +221,9 @@ document.querySelectorAll('[data-home]').forEach(link => {
     event.preventDefault();
 
     showHome(target);
+
   });
+
 });
 
 
@@ -170,25 +232,45 @@ document.querySelectorAll('[data-home]').forEach(link => {
 ===================================================== */
 
 function openPageFromHash() {
+
   const hash = window.location.hash;
 
+  // Check whether the URL points to a division.
   const matchingPage = [...divisionPages].find(
     page => `#${page.id}` === hash
   );
 
   if (matchingPage) {
-    openDivision(matchingPage.dataset.divisionPage, false);
+
+    openDivision(
+      matchingPage.dataset.divisionPage,
+      false
+    );
+
     return;
   }
 
-  const homeTargets = ['#top', '#about', '#divisions', '#contact'];
+  // Supported homepage destinations.
+  const homeTargets = [
+    '#top',
+    '#about',
+    '#divisions',
+    '#contact'
+  ];
 
   if (homeTargets.includes(hash) || !hash) {
+
     showHome(hash || '#top', false);
+
   }
+
 }
 
+
+/* Browser back and forward buttons */
+
 window.addEventListener('hashchange', openPageFromHash);
+
 window.addEventListener('popstate', openPageFromHash);
 
 
@@ -199,11 +281,14 @@ window.addEventListener('popstate', openPageFromHash);
 let revealObserver = null;
 
 function revealVisibleElements(container = document) {
+
   if (!container) return;
 
   const elements = container.querySelectorAll('.reveal');
 
+  // Fallback for browsers without IntersectionObserver.
   if (!('IntersectionObserver' in window)) {
+
     elements.forEach(element => {
       element.classList.add('visible');
     });
@@ -211,25 +296,41 @@ function revealVisibleElements(container = document) {
     return;
   }
 
+  // Create observer only once.
   if (!revealObserver) {
+
     revealObserver = new IntersectionObserver(entries => {
+
       entries.forEach(entry => {
+
         if (entry.isIntersecting) {
+
           entry.target.classList.add('visible');
+
           revealObserver.unobserve(entry.target);
+
         }
+
       });
+
     }, {
       threshold: 0.12,
       rootMargin: '0px 0px -35px 0px'
     });
+
   }
 
+  // Observe elements that have not appeared yet.
   elements.forEach(element => {
+
     if (!element.classList.contains('visible')) {
+
       revealObserver.observe(element);
+
     }
+
   });
+
 }
 
 
@@ -240,6 +341,7 @@ function revealVisibleElements(container = document) {
 const progress = document.querySelector('.scroll-progress');
 
 function updateProgress() {
+
   if (!progress) return;
 
   const scrollableHeight =
@@ -250,6 +352,7 @@ function updateProgress() {
     : 0;
 
   progress.style.width = `${percentage}%`;
+
 }
 
 window.addEventListener('scroll', updateProgress, {
@@ -266,7 +369,9 @@ window.addEventListener('resize', updateProgress);
 const yearElement = document.querySelector('#year');
 
 if (yearElement) {
+
   yearElement.textContent = new Date().getFullYear();
+
 }
 
 
@@ -277,16 +382,22 @@ if (yearElement) {
 const contactForm = document.querySelector('#contactForm');
 
 if (contactForm) {
+
   contactForm.addEventListener('submit', event => {
+
     event.preventDefault();
 
+    // Validate required fields.
     if (!contactForm.reportValidity()) return;
 
     const form = new FormData(contactForm);
 
     const name = form.get('name')?.trim() || '';
+
     const email = form.get('email')?.trim() || '';
+
     const subject = form.get('subject') || 'General enquiry';
+
     const message = form.get('message')?.trim() || '';
 
     const emailSubject = `[OCHIEZ Website] ${subject}`;
@@ -303,8 +414,11 @@ if (contactForm) {
     const mailtoLink =
       `mailto:ochiez546@gmail.com?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
 
+    // Open the visitor's email application.
     window.location.href = mailtoLink;
+
   });
+
 }
 
 
@@ -317,21 +431,31 @@ if (contactForm) {
 const hero = document.querySelector('.hero');
 
 if (hero) {
+
   let building = hero.querySelector('.hero-building');
 
   if (!building) {
+
     building = document.createElement('div');
+
     building.className = 'hero-building';
+
     building.setAttribute('aria-hidden', 'true');
+
     hero.prepend(building);
+
   }
 
+
+  // Inject hero styles only once.
   if (!document.querySelector('#ochiez-hero-styles')) {
+
     const styles = document.createElement('style');
 
     styles.id = 'ochiez-hero-styles';
 
     styles.textContent = `
+
       .hero {
         position: relative;
         isolation: isolate;
@@ -391,6 +515,7 @@ if (hero) {
       }
 
       @media (max-width: 768px) {
+
         .hero-building {
           background-position: center;
         }
@@ -399,11 +524,15 @@ if (hero) {
           position: relative;
           z-index: 3;
         }
+
       }
+
     `;
 
     document.head.appendChild(styles);
+
   }
+
 }
 
 
@@ -412,11 +541,19 @@ if (hero) {
 ===================================================== */
 
 document.addEventListener('DOMContentLoaded', () => {
+
+  // Set the correct page from the current URL.
   openPageFromHash();
+
+  // Initialise reveal animations.
   revealVisibleElements();
+
+  // Initialise scroll progress.
   updateProgress();
+
 });
 
+
+/* Initial progress update */
+
 updateProgress();
-
-
