@@ -2,7 +2,19 @@
 /* =====================================================
    OCHIEZ HOLDINGS LTD
    WEBSITE INTERACTIONS & DIVISION NAVIGATION
+   SUPABASE CONTACT FORM INTEGRATION
 ===================================================== */
+
+
+/* =====================================================
+   SUPABASE CONFIGURATION
+===================================================== */
+
+const SUPABASE_URL = 'https://aspddlerkdugklgnykqt.supabase.co';
+
+const SUPABASE_KEY = 'sb_publishable_MohstjashIaHL2Q2o6JrWg_26YvT1uS';
+
+const SUPABASE_TABLE = 'contact_enquiries';
 
 
 /* =====================================================
@@ -77,16 +89,13 @@ function closeAllDivisions() {
 
 function showHome(target = '#top', updateUrl = true) {
 
-  // Release focus before hiding any division.
   divisionPages.forEach(page => {
     releaseFocusFrom(page);
   });
 
-  // Close all division experiences.
   closeAllDivisions();
 
   if (homeView) {
-    // Restore homepage accessibility before displaying it.
     homeView.inert = false;
     homeView.setAttribute('aria-hidden', 'false');
     homeView.hidden = false;
@@ -97,13 +106,11 @@ function showHome(target = '#top', updateUrl = true) {
 
   closeMobileMenu();
 
-  // Update browser address.
   if (updateUrl && window.location.hash !== target) {
     history.pushState(null, '', target);
   }
 
   requestAnimationFrame(() => {
-
     const destination = document.querySelector(target);
 
     if (destination) {
@@ -115,7 +122,6 @@ function showHome(target = '#top', updateUrl = true) {
 
     revealVisibleElements(homeView || document);
     updateProgress();
-
   });
 }
 
@@ -133,10 +139,8 @@ function openDivision(divisionName, updateUrl = true) {
     return;
   }
 
-  // Release focus before hiding the homepage.
   releaseFocusFrom(homeView);
 
-  // Hide homepage from both visual and accessibility navigation.
   if (homeView) {
     homeView.inert = true;
     homeView.setAttribute('aria-hidden', 'true');
@@ -144,10 +148,8 @@ function openDivision(divisionName, updateUrl = true) {
     homeView.style.display = 'none';
   }
 
-  // Safely close other division pages.
   closeAllDivisions();
 
-  // Restore accessibility on the selected division.
   selectedPage.inert = false;
   selectedPage.setAttribute('aria-hidden', 'false');
   selectedPage.hidden = false;
@@ -157,14 +159,12 @@ function openDivision(divisionName, updateUrl = true) {
 
   closeMobileMenu();
 
-  // Update browser address.
   const destinationHash = `#${selectedPage.id}`;
 
   if (updateUrl && window.location.hash !== destinationHash) {
     history.pushState(null, '', destinationHash);
   }
 
-  // Return to the top of the selected division.
   window.scrollTo({
     top: 0,
     behavior: 'smooth'
@@ -179,17 +179,12 @@ function openDivision(divisionName, updateUrl = true) {
    3. DIVISION CARD AND FOOTER NAVIGATION
 ===================================================== */
 
-
-/* Open a division */
-
 document.querySelectorAll('[data-open-division]').forEach(link => {
 
   link.addEventListener('click', event => {
-
     event.preventDefault();
 
     openDivision(link.dataset.openDivision);
-
   });
 
 });
@@ -200,9 +195,7 @@ document.querySelectorAll('[data-open-division]').forEach(link => {
 document.querySelectorAll('[data-back]').forEach(button => {
 
   button.addEventListener('click', () => {
-
     showHome('#divisions');
-
   });
 
 });
@@ -235,7 +228,6 @@ function openPageFromHash() {
 
   const hash = window.location.hash;
 
-  // Check whether the URL points to a division.
   const matchingPage = [...divisionPages].find(
     page => `#${page.id}` === hash
   );
@@ -250,7 +242,6 @@ function openPageFromHash() {
     return;
   }
 
-  // Supported homepage destinations.
   const homeTargets = [
     '#top',
     '#about',
@@ -259,9 +250,7 @@ function openPageFromHash() {
   ];
 
   if (homeTargets.includes(hash) || !hash) {
-
     showHome(hash || '#top', false);
-
   }
 
 }
@@ -286,7 +275,6 @@ function revealVisibleElements(container = document) {
 
   const elements = container.querySelectorAll('.reveal');
 
-  // Fallback for browsers without IntersectionObserver.
   if (!('IntersectionObserver' in window)) {
 
     elements.forEach(element => {
@@ -296,7 +284,6 @@ function revealVisibleElements(container = document) {
     return;
   }
 
-  // Create observer only once.
   if (!revealObserver) {
 
     revealObserver = new IntersectionObserver(entries => {
@@ -320,13 +307,10 @@ function revealVisibleElements(container = document) {
 
   }
 
-  // Observe elements that have not appeared yet.
   elements.forEach(element => {
 
     if (!element.classList.contains('visible')) {
-
       revealObserver.observe(element);
-
     }
 
   });
@@ -369,53 +353,192 @@ window.addEventListener('resize', updateProgress);
 const yearElement = document.querySelector('#year');
 
 if (yearElement) {
-
   yearElement.textContent = new Date().getFullYear();
-
 }
 
 
 /* =====================================================
-   8. CONTACT FORM
+   8. SUPABASE CONTACT FORM BACKEND
 ===================================================== */
 
 const contactForm = document.querySelector('#contactForm');
 
 if (contactForm) {
 
-  contactForm.addEventListener('submit', event => {
+  /*
+     Create an accessible submission status message.
+     No HTML changes are required for this element.
+  */
+
+  let formStatus = document.querySelector('#formStatus');
+
+  if (!formStatus) {
+
+    formStatus = document.createElement('p');
+
+    formStatus.id = 'formStatus';
+    formStatus.className = 'form-status';
+
+    formStatus.setAttribute('role', 'status');
+    formStatus.setAttribute('aria-live', 'polite');
+
+    formStatus.style.marginTop = '15px';
+    formStatus.style.fontSize = '14px';
+    formStatus.style.lineHeight = '1.6';
+
+    contactForm.appendChild(formStatus);
+  }
+
+
+  contactForm.addEventListener('submit', async event => {
 
     event.preventDefault();
 
-    // Validate required fields.
     if (!contactForm.reportValidity()) return;
 
-    const form = new FormData(contactForm);
+    const formData = new FormData(contactForm);
 
-    const name = form.get('name')?.trim() || '';
+    const name = String(
+      formData.get('name') || ''
+    ).trim();
 
-    const email = form.get('email')?.trim() || '';
+    const email = String(
+      formData.get('email') || ''
+    ).trim();
 
-    const subject = form.get('subject') || 'General enquiry';
+    const subject = String(
+      formData.get('subject') || 'General enquiry'
+    ).trim();
 
-    const message = form.get('message')?.trim() || '';
+    const message = String(
+      formData.get('message') || ''
+    ).trim();
 
-    const emailSubject = `[OCHIEZ Website] ${subject}`;
 
-    const emailBody = [
-      `Name: ${name}`,
-      `Email: ${email}`,
-      `Enquiry: ${subject}`,
-      '',
-      'Message:',
-      message
-    ].join('\n');
+    /* Validate information before sending */
 
-    const mailtoLink =
-      `mailto:ochiez546@gmail.com?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
+    if (
+      name.length < 2 ||
+      name.length > 120 ||
+      email.length < 5 ||
+      email.length > 254 ||
+      subject.length < 2 ||
+      subject.length > 150 ||
+      message.length < 5 ||
+      message.length > 5000
+    ) {
 
-    // Open the visitor's email application.
-    window.location.href = mailtoLink;
+      formStatus.textContent =
+        'Please check your details. Some fields are too short or too long.';
+
+      formStatus.style.color = '#d99a45';
+
+      return;
+    }
+
+
+    /* Identify submit button */
+
+    const submitButton = contactForm.querySelector(
+      'button[type="submit"], button:not([type]), input[type="submit"]'
+    );
+
+    const originalButtonText = submitButton
+      ? (submitButton.tagName === 'INPUT'
+          ? submitButton.value
+          : submitButton.textContent)
+      : '';
+
+    if (submitButton) {
+      submitButton.disabled = true;
+
+      if (submitButton.tagName === 'INPUT') {
+        submitButton.value = 'Sending...';
+      } else {
+        submitButton.textContent = 'Sending...';
+      }
+    }
+
+
+    formStatus.textContent = 'Submitting your enquiry securely...';
+    formStatus.style.color = '#c9a45c';
+
+
+    try {
+
+      const response = await fetch(
+        `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}`,
+        {
+          method: 'POST',
+
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`,
+            'Prefer': 'return=minimal'
+          },
+
+          body: JSON.stringify({
+            name,
+            email,
+            subject,
+            message
+          })
+        }
+      );
+
+
+      /* Handle Supabase errors */
+
+      if (!response.ok) {
+
+        const errorDetails = await response.text();
+
+        console.error(
+          'OCHIEZ Supabase submission error:',
+          response.status,
+          errorDetails
+        );
+
+        throw new Error(
+          `Supabase returned status ${response.status}`
+        );
+      }
+
+
+      /* Successful database submission */
+
+      formStatus.textContent =
+        'Thank you! Your enquiry has been received by OCHIEZ HOLDINGS LTD.';
+
+      formStatus.style.color = '#3bb982';
+
+      contactForm.reset();
+
+    } catch (error) {
+
+      console.error('OCHIEZ contact form error:', error);
+
+      formStatus.textContent =
+        'We could not submit your enquiry right now. Please try again shortly or contact ochiez546@gmail.com.';
+
+      formStatus.style.color = '#e09a72';
+
+    } finally {
+
+      if (submitButton) {
+
+        submitButton.disabled = false;
+
+        if (submitButton.tagName === 'INPUT') {
+          submitButton.value = originalButtonText;
+        } else {
+          submitButton.textContent = originalButtonText;
+        }
+
+      }
+
+    }
 
   });
 
@@ -447,7 +570,8 @@ if (hero) {
   }
 
 
-  // Inject hero styles only once.
+  /* Inject hero styles only once */
+
   if (!document.querySelector('#ochiez-hero-styles')) {
 
     const styles = document.createElement('style');
@@ -542,13 +666,10 @@ if (hero) {
 
 document.addEventListener('DOMContentLoaded', () => {
 
-  // Set the correct page from the current URL.
   openPageFromHash();
 
-  // Initialise reveal animations.
   revealVisibleElements();
 
-  // Initialise scroll progress.
   updateProgress();
 
 });
